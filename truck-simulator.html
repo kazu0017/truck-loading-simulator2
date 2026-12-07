@@ -1,0 +1,410 @@
+
+<div id="sim505" class="w-full flex flex-col gap-3 text-sm" style="color:var(--viz-text)">
+<style>
+#sim505 .panel{background:var(--viz-card);border:1px solid var(--viz-border);border-radius:9px;padding:10px}
+#sim505 button,#sim505 input,#sim505 select{border:1px solid var(--viz-border);border-radius:6px;padding:7px;background:var(--viz-panel);color:var(--viz-text);min-width:0}
+#sim505 button{cursor:pointer}
+#sim505 .primary{background:#2563eb;color:white;border-color:#2563eb}
+#sim505 .cagebtn{background:#e5e7eb;color:#111827;border-color:#9ca3af}
+#sim505 .carrybtn{background:#2563eb;color:white;border-color:#2563eb}
+#sim505 .boardbtn{background:#ec4899;color:white;border-color:#db2777}
+#sim505 .danger{color:#dc2626;border-color:#dc2626}
+#sim505 .muted{color:var(--viz-muted)}
+#sim505 .small{font-size:12px}
+#sim505 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
+#sim505 .field label{font-size:12px;color:var(--viz-muted)}
+#sim505 .gridbuttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#sim505 .selectedbox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#sim505 .selectedbox .wide{grid-column:1/-1}
+#sim505 .workarea{display:flex;align-items:flex-start;gap:12px;overflow-x:auto;padding:4px 0 10px}
+#sim505 .bedcolumn{flex:0 0 558px;width:558px}
+#sim505 .stagecolumn{flex:0 0 190px;width:190px;min-height:208px}
+#sim505 canvas{display:block;width:558px;height:auto;touch-action:none;cursor:crosshair}
+#sim505 .bedwrap{background:#242a30;border-radius:8px;padding:8px}
+#sim505 .stageitem{display:flex;align-items:center;gap:7px;border:1px solid var(--viz-border);border-radius:7px;padding:7px;cursor:grab;user-select:none;background:var(--viz-panel);touch-action:none}
+#sim505 .stageitem.active{outline:2px solid #ef4444;background:var(--viz-accent-bg)}
+#sim505 .swatch{flex:none;border:1px solid #777;border-radius:3px}
+#sim505 .dragghost{position:fixed;z-index:99999;pointer-events:none;opacity:.7;border:2px dashed #16a34a;display:none;align-items:center;justify-content:center;font-size:11px;font-weight:bold;color:#111;background:#fff}
+</style>
+
+<div class="flex items-center justify-between flex-wrap gap-2">
+ <div class="font-semibold">トラック積載シミュレーター</div>
+ <div class="small muted">Ver.5.05 ／ いすゞフォワード・ワイド想定</div>
+</div>
+
+<section class="panel flex flex-col gap-2">
+ <div class="font-semibold">荷物の生成・グループ管理</div>
+ <div class="flex flex-wrap gap-2 items-end">
+  <div class="field flex-1"><label>グループ選択</label><select id="s505-group" style="width:100%"></select></div>
+  <div class="field flex-1"><label>新しいグループ名</label><input id="s505-newgroup" placeholder="グループ名を入力"></div>
+  <button id="s505-addgroup" class="primary">グループ登録</button>
+  <button id="s505-deletegroup" class="danger">グループ削除</button>
+ </div>
+ <div class="gridbuttons">
+  <button id="s505-addcage" class="cagebtn">＋ カゴ車</button>
+  <button id="s505-addcarry" class="carrybtn">＋ キャリー</button>
+  <button id="s505-addboard" class="boardbtn">＋ ボード</button>
+ </div>
+ <div class="flex items-center gap-2 flex-wrap small muted">
+  <span>ボードの長さ：</span>
+  <select id="s505-boardlength"><option value="900">900mm</option><option value="1800">1,800mm</option></select>
+  <span>ボードはグループ管理対象外</span>
+ </div>
+</section>
+
+<div class="font-semibold">荷台・オブジェクト置き場</div>
+<div class="small muted">左側：荷台（前方が左）／右側：オブジェクト置き場</div>
+<div class="workarea">
+ <div class="bedcolumn">
+  <div class="flex justify-between text-xs muted mb-1"><span>前方 ←</span><span>→ 後方</span></div>
+  <div class="bedwrap">
+   <canvas id="s505-canvas" width="620" height="231"></canvas>
+  </div>
+  <div class="small muted mt-1">幅2,310mm × 長さ6,200mm（表示約90％）</div>
+ </div>
+ <div class="stagecolumn panel">
+  <div class="font-semibold mb-2">オブジェクト置き場</div>
+  <div id="s505-stage" class="flex flex-col gap-2"></div>
+  <div id="s505-stagecount" class="small muted mt-2">0個</div>
+  <div class="small muted mt-2">置き場のオブジェクトもクリックで選択できます。</div>
+ </div>
+</div>
+
+<section class="panel flex flex-col gap-2">
+ <div class="font-semibold">選択オブジェクト</div>
+ <div id="s505-selectedinfo" class="muted small">オブジェクトを選択してください。</div>
+ <div id="s505-selectedcontrols" class="selectedbox" style="display:none">
+  <div class="field"><label>管理用名称</label><input id="s505-name"></div>
+  <div class="field" id="s505-groupfield"><label>所属グループ</label><select id="s505-objectgroup"></select></div>
+  <div class="wide flex flex-wrap gap-2">
+   <button id="s505-rotate">90°回転</button>
+   <button id="s505-duplicate">複製</button>
+   <button id="s505-return">置き場へ戻す</button>
+   <button id="s505-delete" class="danger">削除</button>
+  </div>
+  <div class="wide field" id="s505-boardfield" style="display:none">
+   <label>ボード長さ</label>
+   <select id="s505-objectlength"><option value="900">900mm</option><option value="1800">1,800mm</option></select>
+  </div>
+  <div class="wide field">
+   <label>選択グループのオブジェクト全削除</label>
+   <div class="flex gap-2">
+    <select id="s505-deletegroupselect" class="flex-1"></select>
+    <button id="s505-deletegroupbtn" class="danger">削除</button>
+   </div>
+  </div>
+ </div>
+ <div class="small muted">カーソルキー：2mmずつ移動 ／ Space：90°回転</div>
+</section>
+
+<div class="flex flex-wrap gap-2">
+ <button id="s505-save">配置を保存</button>
+ <button id="s505-load">保存データを読み込む</button>
+ <button id="s505-clear" class="danger">全オブジェクト削除</button>
+</div>
+<div id="s505-status" class="small muted" role="status">準備完了</div>
+<div id="s505-ghost" class="dragghost"></div>
+
+<script>
+(()=>{
+const root=document.getElementById('sim505');
+if(root.dataset.ready)return;
+root.dataset.ready='1';
+const $=id=>root.querySelector('#s505-'+id);
+const canvas=$('canvas'),ctx=canvas.getContext('2d');
+const bed={w:6200,h:2310};
+const types={
+ cage:{label:'カゴ車',w:850,h:650,color:'#f4f4f4',text:'#222'},
+ carry:{label:'キャリー',w:530,h:366,color:'#2675d8',text:'#fff'},
+ board:{label:'ボード',w:5,h:900,color:'#ec4899',text:'#fff'}
+};
+const standard=['A','B','C','D','E','F','G'];
+let items=[],customGroups=[],selectedId=null,drag=null,ghost=null;
+const key='truckLoad505';
+const groups=()=>[...customGroups,...standard];
+const uid=()=> 'o'+Date.now().toString(36)+Math.random().toString(36).slice(2);
+const selected=()=>items.find(o=>o.id===selectedId);
+const dims=o=>({w:o.rot?o.h:o.w,h:o.rot?o.w:o.h});
+const status=s=>$('status').textContent=s;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function nextNum(type,group){
+ return Math.max(0,...items.filter(o=>o.type===type&&o.group===group).map(o=>o.num))+1;
+}
+function label(o){return o.type==='board'?'ボード'+o.num:(o.group||'')+o.num}
+function fillGroups(){
+ const current=$('group').value;
+ const gs=groups();
+ $('group').innerHTML=gs.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('');
+ if(gs.includes(current))$('group').value=current;
+ $('objectgroup').innerHTML=gs.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('');
+ $('deletegroupselect').innerHTML='<option value="all">全グループ</option>'+gs.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('');
+}
+function renumber(){
+ const buckets={};
+ items.forEach(o=>{
+  const k=o.type==='board'?'board':o.type+'|'+o.group;
+  (buckets[k]??=[]).push(o);
+ });
+ Object.values(buckets).forEach(arr=>{
+  arr.sort((a,b)=>a.num-b.num);
+  arr.forEach((o,i)=>o.num=i+1);
+ });
+}
+function valid(o,x=o.x,y=o.y){
+ const d=dims(o);
+ if(x<0||y<0||x+d.w>bed.w||y+d.h>bed.h)return false;
+ return !items.some(p=>{
+  if(!p.placed||p.id===o.id)return false;
+  const q=dims(p);
+  return x<p.x+q.w&&x+d.w>p.x&&y<p.y+q.h&&y+d.h>p.y;
+ });
+}
+function make(type){
+ const group=type==='board'?null:$('group').value;
+ const d=types[type];
+ const o={id:uid(),type,num:nextNum(type,group),group,name:'',w:type==='board'?5:d.w,h:type==='board'?Number($('boardlength').value):d.h,rot:false,x:0,y:0,placed:false};
+ items.push(o);selectedId=o.id;render();
+ status(label(o)+'を置き場に追加しました。');
+}
+function renderStage(){
+ const stage=$('stage');stage.innerHTML='';
+ const waiting=items.filter(o=>!o.placed);
+ $('stagecount').textContent=waiting.length+'個';
+ waiting.forEach(o=>{
+  const d=dims(o),el=document.createElement('div');
+  el.className='stageitem'+(o.id===selectedId?' active':'');
+  const sw=document.createElement('div');sw.className='swatch';
+  sw.style.background=types[o.type].color;sw.style.opacity='.65';
+  sw.style.width=Math.max(22,Math.min(40,d.w/20))+'px';
+  sw.style.height=Math.max(22,Math.min(36,d.h/20))+'px';
+  const txt=document.createElement('div');txt.className='min-w-0';
+  txt.innerHTML=`<div class="font-semibold">${esc(label(o))}</div><div class="small muted">${types[o.type].label}</div>`;
+  el.append(sw,txt);
+  el.addEventListener('click',()=>{if(!drag){selectedId=o.id;renderSelected();renderStage()}});
+  el.addEventListener('pointerdown',e=>startStageDrag(e,o));
+  stage.append(el);
+ });
+}
+function renderSelected(){
+ const o=selected();
+ $('selectedcontrols').style.display=o?'grid':'none';
+ if(!o){$('selectedinfo').textContent='オブジェクトを選択してください。';return}
+ $('selectedinfo').textContent=`${label(o)} ／ ${types[o.type].label} ／ ${o.placed?'荷台上':'置き場'} ／ X:${Math.round(o.x)}mm・Y:${Math.round(o.y)}mm`;
+ $('name').value=o.name||'';
+ $('groupfield').style.display=o.type==='board'?'none':'flex';
+ $('boardfield').style.display=o.type==='board'?'flex':'none';
+ $('return').style.display=o.placed?'inline-block':'none';
+ if(o.group)$('objectgroup').value=o.group;
+ if(o.type==='board')$('objectlength').value=String(o.rot?o.w:o.h);
+}
+function draw(){
+ ctx.clearRect(0,0,620,231);
+ ctx.fillStyle='#343b42';ctx.fillRect(0,0,620,231);
+ ctx.strokeStyle='rgba(255,255,255,.16)';ctx.lineWidth=.6;
+ for(let x=0;x<=6200;x+=500){ctx.beginPath();ctx.moveTo(x/10,0);ctx.lineTo(x/10,231);ctx.stroke()}
+ for(let y=0;y<=2310;y+=500){ctx.beginPath();ctx.moveTo(0,y/10);ctx.lineTo(620,y/10);ctx.stroke()}
+ ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=1;
+ for(let x=0;x<=6200;x+=1000){ctx.beginPath();ctx.moveTo(x/10,0);ctx.lineTo(x/10,231);ctx.stroke()}
+ for(let y=0;y<=2310;y+=1000){ctx.beginPath();ctx.moveTo(0,y/10);ctx.lineTo(620,y/10);ctx.stroke()}
+ ctx.strokeStyle='#aeb6bd';ctx.lineWidth=2;ctx.strokeRect(1,1,618,229);
+ items.filter(o=>o.placed).forEach(o=>{
+  const d=dims(o),x=o.x/10,y=o.y/10,w=d.w/10,h=d.h/10;
+  ctx.save();ctx.globalAlpha=.5;
+  ctx.fillStyle=o.id===selectedId?'#ef4444':types[o.type].color;
+  if(o.type==='board'){
+   const thickness=Math.max(4,h);
+   ctx.fillRect(x,y-(thickness-h)/2,Math.max(4,w),thickness);
+  }else ctx.fillRect(x,y,w,h);
+  ctx.globalAlpha=.95;ctx.strokeStyle=o.id===selectedId?'#ff3333':'#111827';
+  ctx.lineWidth=o.id===selectedId?2:1;
+  if(o.type==='board')ctx.strokeRect(x,y-2,Math.max(4,w),Math.max(4,h));
+  else ctx.strokeRect(x,y,w,h);
+  if(o.type!=='board'){
+   ctx.globalAlpha=1;ctx.fillStyle=types[o.type].text;
+   ctx.font='12px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+   if(w>22&&h>14)ctx.fillText(label(o),x+w/2,y+h/2);
+  }
+  ctx.restore();
+ });
+ if(ghost&&ghost.overCanvas){
+  const d=dims(ghost.o);
+  ctx.save();ctx.globalAlpha=.5;ctx.fillStyle=ghost.ok?'#22c55e':'#ef4444';
+  if(ghost.o.type==='board')ctx.fillRect(ghost.x/10,ghost.y/10-2,Math.max(4,d.w/10),Math.max(4,d.h/10));
+  else ctx.fillRect(ghost.x/10,ghost.y/10,d.w/10,d.h/10);
+  ctx.strokeStyle=ghost.ok?'#86efac':'#fecaca';
+  ctx.strokeRect(ghost.x/10,ghost.y/10,Math.max(4,d.w/10),Math.max(4,d.h/10));
+  ctx.restore();
+ }
+}
+function render(){fillGroups();renderStage();renderSelected();draw()}
+function canvasPos(e){
+ const r=canvas.getBoundingClientRect();
+ return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height};
+}
+function startStageDrag(e,o){
+ e.preventDefault();e.stopPropagation();
+ selectedId=o.id;renderSelected();renderStage();
+ drag={kind:'stage',o,pointerId:e.pointerId};
+ ghost={o,x:0,y:0,ok:false,overCanvas:false};
+ $('ghost').style.display='flex';$('ghost').textContent=label(o);
+ moveGhost(e);
+ window.addEventListener('pointermove',onMove);
+ window.addEventListener('pointerup',onUp,{once:true});
+}
+function moveGhost(e){
+ if(!drag||drag.kind!=='stage')return;
+ const el=$('ghost'),d=dims(drag.o);
+ const w=Math.max(25,d.w/10),h=Math.max(25,d.h/10);
+ el.style.width=w+'px';el.style.height=h+'px';
+ el.style.left=(e.clientX-w/2)+'px';el.style.top=(e.clientY-h/2)+'px';
+ const r=canvas.getBoundingClientRect();
+ const inside=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+ ghost.overCanvas=inside;
+ if(inside){
+  const p=canvasPos(e);
+  ghost.x=Math.round(p.x*10-d.w/2);ghost.y=Math.round(p.y*10-d.h/2);
+  ghost.ok=valid(drag.o,ghost.x,ghost.y);
+ }
+ draw();
+}
+function onMove(e){
+ if(!drag)return;
+ if(drag.kind==='stage'){moveGhost(e);return}
+ if(drag.kind==='placed'){
+  const p=canvasPos(e),x=Math.round(p.x*10-drag.dx),y=Math.round(p.y*10-drag.dy);
+  if(valid(drag.o,x,y)){drag.o.x=x;drag.o.y=y;draw();renderSelected()}
+ }
+}
+function onUp(e){
+ window.removeEventListener('pointermove',onMove);
+ if(!drag)return;
+ if(drag.kind==='stage'){
+  const r=canvas.getBoundingClientRect();
+  const inside=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+  if(inside){
+   const p=canvasPos(e),o=drag.o,d=dims(o);
+   const x=Math.round(p.x*10-d.w/2),y=Math.round(p.y*10-d.h/2);
+   if(valid(o,x,y)){o.x=x;o.y=y;o.placed=true;selectedId=o.id;status(label(o)+'を荷台に配置しました。')}
+   else status('配置できません。荷台の外、または他の荷物と重なっています。');
+  }
+  $('ghost').style.display='none';ghost=null;
+ }else status('配置を更新しました。');
+ drag=null;render();
+}
+function hitObject(x,y){
+ return items.slice().reverse().find(o=>{
+  if(!o.placed)return false;
+  const d=dims(o);
+  const pad=o.type==='board'?65:0;
+  return x>=o.x-pad&&x<=o.x+d.w+pad&&y>=o.y-pad&&y<=o.y+d.h+pad;
+ });
+}
+canvas.addEventListener('pointerdown',e=>{
+ if(drag)return;
+ const p=canvasPos(e),x=p.x*10,y=p.y*10;
+ const hit=hitObject(x,y);
+ if(!hit){selectedId=null;renderSelected();renderStage();draw();return}
+ selectedId=hit.id;
+ drag={kind:'placed',o:hit,dx:x-hit.x,dy:y-hit.y,pointerId:e.pointerId};
+ canvas.setPointerCapture(e.pointerId);
+ window.addEventListener('pointermove',onMove);
+ window.addEventListener('pointerup',onUp,{once:true});
+ renderSelected();renderStage();draw();
+});
+function remove(o){
+ items=items.filter(p=>p.id!==o.id);
+ if(selectedId===o.id)selectedId=null;
+ renumber();render();status('オブジェクトを削除しました。');
+}
+$('addcage').onclick=()=>make('cage');
+$('addcarry').onclick=()=>make('carry');
+$('addboard').onclick=()=>make('board');
+$('addgroup').onclick=()=>{
+ const name=$('newgroup').value.trim();
+ if(!name){status('グループ名を入力してください。');return}
+ if(groups().includes(name)){status('同じ名前のグループが既にあります。');return}
+ customGroups.push(name);
+ $('newgroup').value='';
+ render();
+ $('group').value=name;
+ status('グループ「'+name+'」を登録しました。');
+};
+$('deletegroup').onclick=()=>{
+ const g=$('group').value;
+ if(!g){status('削除するグループを選択してください。');return}
+ items=items.filter(o=>o.group!==g);
+ if(!standard.includes(g))customGroups=customGroups.filter(x=>x!==g);
+ selectedId=null;renumber();render();
+ status('グループ「'+g+'」と所属オブジェクトを削除しました。');
+};
+$('rotate').onclick=()=>{
+ const o=selected();if(!o)return;
+ const old=o.rot;o.rot=!o.rot;
+ if(o.placed&&!valid(o)){o.rot=old;status('回転できません。他の荷物と重なるか荷台からはみ出します。')}
+ else{render();status('90°回転しました。')}
+};
+$('duplicate').onclick=()=>{
+ const o=selected();if(!o)return;
+ const c={...o,id:uid(),num:nextNum(o.type,o.group),x:o.x+100,y:o.y+100,placed:o.placed,name:''};
+ if(c.placed&&!valid(c)){c.placed=false;c.x=0;c.y=0;status('複製を置き場に追加しました。')}
+ else status('オブジェクトを複製しました。');
+ items.push(c);selectedId=c.id;render();
+};
+$('return').onclick=()=>{
+ const o=selected();if(!o||!o.placed)return;
+ o.placed=false;selectedId=o.id;render();status('置き場へ戻しました。');
+};
+$('delete').onclick=()=>{const o=selected();if(o)remove(o)};
+$('name').onchange=()=>{const o=selected();if(o){o.name=$('name').value;status('管理用名称を変更しました。')}};
+$('objectgroup').onchange=()=>{
+ const o=selected();if(!o||o.type==='board')return;
+ o.group=$('objectgroup').value;o.num=nextNum(o.type,o.group);
+ renumber();render();status('グループを変更しました。');
+};
+$('objectlength').onchange=()=>{
+ const o=selected();if(!o||o.type!=='board')return;
+ const oldW=o.w,oldH=o.h,len=Number($('objectlength').value);
+ if(o.rot){o.w=len;o.h=5}else{o.w=5;o.h=len}
+ if(o.placed&&!valid(o)){o.w=oldW;o.h=oldH;status('変更後の長さでは配置できません。')}
+ render();
+};
+$('deletegroupbtn').onclick=()=>{
+ const g=$('deletegroupselect').value;
+ if(g==='all')items=items.filter(o=>o.type==='board');
+ else items=items.filter(o=>o.group!==g);
+ if(g!=='all'&&!standard.includes(g))customGroups=customGroups.filter(x=>x!==g);
+ selectedId=null;renumber();render();
+ status(g==='all'?'全グループのオブジェクトを削除しました。':'グループ「'+g+'」のオブジェクトを削除しました。');
+};
+$('clear').onclick=()=>{items=[];selectedId=null;renumber();render();status('全オブジェクトを削除しました。')};
+$('save').onclick=()=>{
+ try{localStorage.setItem(key,JSON.stringify({items,customGroups}));status('配置を保存しました。')}
+ catch(e){status('保存できませんでした。')}
+};
+$('load').onclick=()=>{
+ try{
+  const d=JSON.parse(localStorage.getItem(key)||'null');
+  if(!d){status('保存データがありません。');return}
+  items=Array.isArray(d.items)?d.items:[];
+  customGroups=Array.isArray(d.customGroups)?d.customGroups:[];
+  selectedId=null;renumber();render();status('保存データを読み込みました。');
+ }catch(e){status('保存データを読み込めませんでした。')}
+};
+window.addEventListener('keydown',e=>{
+ if(root.contains(document.activeElement)&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))return;
+ const o=selected();if(!o||!o.placed)return;
+ let x=o.x,y=o.y;
+ if(e.key==='ArrowLeft')x-=2;
+ else if(e.key==='ArrowRight')x+=2;
+ else if(e.key==='ArrowUp')y-=2;
+ else if(e.key==='ArrowDown')y+=2;
+ else if(e.code==='Space'){e.preventDefault();$('rotate').click();return}
+ else return;
+ e.preventDefault();
+ if(valid(o,x,y)){o.x=x;o.y=y;renderSelected();draw()}
+ else status('これ以上移動できません。');
+});
+fillGroups();render();
+})();
+</script>
+</div>
